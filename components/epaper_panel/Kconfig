@@ -1,5 +1,12 @@
 menu "EPaperFrame"
 
+config EPD_GDEH037E01_BUSY_ACTIVE_HIGH
+    bool "GDEH037E01 BUSY is active high"
+    default n
+    help
+        The reference firmware and datasheet pin table use active-low BUSY.
+        Enable only if measurements on your panel show active-high BUSY.
+
 config EPD_PIN_SCK
     int "EPD SPI SCLK GPIO"
     default 12

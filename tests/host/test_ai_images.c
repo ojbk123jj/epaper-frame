@@ -92,9 +92,22 @@ static void test_convert(void)
     assert(image_rgb_to_frame(gray, 3, 1, 1, true, frame, sizeof(frame)-1) == ESP_ERR_INVALID_ARG);
 }
 
+static void test_six_color_conversion(void)
+{
+    assert(epaper_panel_save(EPAPER_GDEH037E01) == ESP_OK);
+    assert(epaper_panel_init() == ESP_OK);
+    static uint8_t portrait[GDEH037E01_FRAME_SIZE];
+    const uint8_t blue[] = {0, 0, 255}, green[] = {0, 255, 0};
+    assert(image_rgb_to_frame(blue, sizeof(blue), 1, 1, true, portrait, sizeof(portrait)) == ESP_OK);
+    for (size_t i = 0; i < sizeof(portrait); ++i) assert(portrait[i] == 0x55);
+    assert(image_rgb_to_frame(green, sizeof(green), 1, 1, true, portrait, sizeof(portrait)) == ESP_OK);
+    for (size_t i = 0; i < sizeof(portrait); ++i) assert(portrait[i] == 0x66);
+}
+
 int main(void)
 {
     test_decode(); test_convert();
+    test_six_color_conversion();
     puts("AI image decode/conversion tests passed");
     return 0;
 }

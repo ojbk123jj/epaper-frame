@@ -1,4 +1,5 @@
 #include "frame_transfer.h"
+#include "epaper_panel.h"
 #include <string.h>
 
 static uint32_t u32(const uint8_t *p)
@@ -20,8 +21,9 @@ frame_result_t frame_rx_begin(frame_rx_t *rx, const uint8_t *p, size_t length, u
     frame_kind_t kind;
     size_t expected=u32(p+6);
     if (p[0]==1) {
-        if (p[14]>1) return FRAME_PACKET;
-        if (expected!=FRAME_BYTES || !rx->buffer || rx->capacity<FRAME_BYTES) return FRAME_SIZE;
+        const epaper_panel_t *panel = epaper_panel_get();
+        if (!epaper_mode_supported(panel, p[14])) return FRAME_PACKET;
+        if (expected != panel->frame_size || !rx->buffer || rx->capacity < expected) return FRAME_SIZE;
         kind=FRAME_KIND_IMAGE;
     } else if (p[0]==4) {
         /* AI prompt sessions are short UTF-8 payloads; mode is reserved zero. */

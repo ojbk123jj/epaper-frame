@@ -2,7 +2,7 @@
 
 已实现 ESP32 直接调用魔搭 ModelScope 的 API-Inference，默认模型 `Qwen/Qwen-Image-2.1-Turbo`。
 提示词由网页通过 BLE 提交，设备自行联网生成并直接刷屏；不再上电自动生成。
-串口 `ai` 命令保留作为调试入口。生成成功后网页可通过 BLE 回读 30,000 字节四色屏幕帧。
+串口 `ai` 命令保留作为调试入口。生成成功后网页可通过 BLE 回读 当前面板格式的屏幕帧。
 
 实现按 ESP-IDF 组件划分：`ble_image` 接收提示词并上报 AI 状态/回读屏幕帧，
 `frame_service` 协调 AI/BLE 共享任务流程，`ai_service` 保留串口入口，
@@ -23,9 +23,9 @@ Token 不加 `Bearer ` 前缀，不在串口打印。Wi-Fi 使用 2.4GHz，密�
 | `APP_WIFI_PASSWORD` | 空 | Wi-Fi 密码 |
 | `APP_MODELSCOPE_TOKEN` | 空 | ModelScope Access Token |
 | `APP_AI_MODEL` | `Qwen/Qwen-Image-2.1-Turbo` | 生图模型；Turbo 为 8 步蒸馏版本 |
-| `APP_AI_SIZE` | `768x576` | 请求尺寸 |
+| `APP_AI_SIZE` | 四色 `768x576`，六色 `512x768` | 请求尺寸 |
 | `APP_AI_TIMEOUT_MS` | `600000` | 云端生成轮询上限，默认 10 分钟 |
-| `APP_AI_PROMPT` | 四色猫咪插画 | 串口 `ai` 无参数时的默认提示词 |
+| `APP_AI_PROMPT` | 随面板选择四色或六色猫咪插画 | 串口 `ai` 无参数时的默认提示词 |
 | `APP_AI_FAST_REFRESH` | `0` | 默认全刷，设为 `1` 改用快刷 |
 
 凭据随固件存储，忽略配置文件只防止 Git 提交，不是固件加密机制。
@@ -58,13 +58,13 @@ Token 不加 `Bearer ` 前缀，不在串口打印。Wi-Fi 使用 2.4GHz，密�
 5. `downloading`：下载 `output_images[0]`。只接受 HTTPS，最多跟随 3 次绝对 HTTPS 重定向。
    下载请求不携带 ModelScope Token；响应累计最多 2MiB。
 6. 下载后停止 Wi-Fi，刷屏前停止并反初始化 BLE 控制器，完成后重建服务并恢复广播。`converting`：PNG/JPEG 解码到 PSRAM，透明背景合成白色，
-   居中裁剪为 4:3，最近邻缩放到 400×300，通过 Floyd–Steinberg 抖动量化为黑白黄红。
-7. `displaying`：提交 30,000 字节 2bpp 数据给 `epaper_display_show()`。
+   按当前面板尺寸居中裁剪和最近邻缩放，再通过 Floyd–Steinberg 抖动进行颜色量化。
+7. `displaying`：提交当前面板格式的数据给 `epaper_display_show()`。
    保留固定 8 秒恢复保护及完整 BUSY 周期检查，默认全刷。
 8. 驱动返回成功才进入 `succeeded` 并增加 `displayed`，同时保留本次屏幕帧供网页回读；
    任一步出错进入 `failed`，记录 `last_result`，释放图片缓冲区并停止 Wi-Fi，等待下一次网页或串口请求。
 9. 网页在 AI 生成期间每约 1 秒读取 AI Status，得到排队、联网、生成、下载、转换、刷屏阶段和已用时间。
-   刷屏会短暂断开 BLE，恢复后读取终态。成功后通过 `op=6` 和 Preview Data 特征分块读回 30,000 字节屏幕帧。
+   刷屏会短暂断开 BLE，恢复后读取终态。成功后通过 `op=6` 和 Preview Data 特征按面板帧长分块读回屏幕帧。
 
 单次 HTTP 操作超时最多 30 秒，图片下载每跳总时限 60 秒。
 图片只支持 PNG 和 JPEG（含渐进 JPEG），单边最多 2048、总像素最多 1,048,576。

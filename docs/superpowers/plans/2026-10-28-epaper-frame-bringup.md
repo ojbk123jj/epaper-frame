@@ -348,7 +348,7 @@ mkdir -p main/assets
   printf '#pragma once\n#include <stdint.h>\n\n'
   printf '/* GoodDisplay GDEM042F86 例程自带 8x8 (5 像素宽) ASCII 字模，0x20~0x7E */\n'
   sed -n '/const uint8_t Font8_Table/,/^};/p' \
-      Docs/demos/STM32_GDEM042F86/HARDWARE/Fonts/font8.c \
+      reference/panel_demos/STM32_GDEM042F86/HARDWARE/Fonts/font8.c \
     | sed 's/const uint8_t Font8_Table\[\]/static const uint8_t epd_font8_table[95 * 8]/'
 } > main/font8.h
 
@@ -356,7 +356,7 @@ mkdir -p main/assets
   printf '#pragma once\n#include <stdint.h>\n\n'
   printf '/* GoodDisplay 官方 400x300 四色样图（BWRY，2bit/像素，30000 字节） */\n'
   sed 's/^const unsigned char gImage_1\[30000\]/static const uint8_t gimage_1[30000]/' \
-      Docs/demos/ESP32_GDEM042F86/Ap_29demo.h
+      reference/panel_demos/ESP32_GDEM042F86/Ap_29demo.h
 } > main/assets/gimage_1.h
 ```
 
@@ -1764,7 +1764,7 @@ epd sleep
 
 ## 资料
 
-`Docs/datasheets/`（面板与 IC 规格书）、`Docs/demos/`（官方 ESP32 / STM32 例程）。
+`Docs/datasheets/` 存放面板与 IC 规格书，`reference/panel_demos/` 存放官方 ESP32 和 STM32 例程。
 设计文档：`docs/superpowers/specs/2026-10-28-epaper-frame-bringup-design.md`。
 ```
 

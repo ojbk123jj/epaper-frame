@@ -7,11 +7,6 @@
 
 #include "epd_panel.h"
 
-typedef enum {
-    EPD_MODE_FULL = 0, /* 规格书 20s 全刷，画质优先 */
-    EPD_MODE_FAST = 1, /* 规格书 12s 快刷 */
-} epd_mode_t;
-
 /* 本板固定恢复间隔；由驱动补足两次操作之间尚未经过的时间。 */
 #define EPD_RECOVERY_INTERVAL_MS 8000U
 

@@ -57,9 +57,9 @@ static esp_err_t generate_frame(const char *prompt,uint8_t **frame)
     err=network_service_suspend();if(err!=ESP_OK)goto done;
     stage(FRAME_CONVERTING);err=image_decode_rgb(compressed,length,&rgb,&w,&h);
     free(compressed);compressed=NULL;if(err!=ESP_OK)goto done;
-    *frame=heap_caps_malloc(EPD_FB_SIZE,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    *frame=heap_caps_malloc(epaper_panel_get()->frame_size,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if(!*frame){err=ESP_ERR_NO_MEM;goto done;}
-    err=image_rgb_to_frame(rgb,(size_t)w*h*3,w,h,true,*frame,EPD_FB_SIZE);
+    err=image_rgb_to_frame(rgb,(size_t)w*h*3,w,h,true,*frame,epaper_panel_get()->frame_size);
 done:
     free(url);free(compressed);free(rgb);return err;
 }
@@ -76,7 +76,7 @@ static void process_job(frame_job_t *job)
         vTaskDelay(pdMS_TO_TICKS(250));
         if(s_guard)err=s_guard(true);
         if(err==ESP_OK) {
-            err=epaper_display_show(job->frame,EPD_FB_SIZE,job->mode);
+            err=epaper_display_show(job->frame,epaper_panel_get()->frame_size,job->mode);
             displayed=err==ESP_OK;
         }
     }
@@ -84,7 +84,7 @@ static void process_job(frame_job_t *job)
     frame_stage_t failed_stage=s_status.stage;
     /* Keep the frame the panel actually showed for the web preview readback. */
     if(displayed&&from_ai&&s_last_ai_frame) {
-        memcpy(s_last_ai_frame,job->frame,EPD_FB_SIZE);
+        memcpy(s_last_ai_frame,job->frame,epaper_panel_get()->frame_size);
         s_status.last_ai_job_id=job->job_id;s_status.has_ai_preview=true;
     }
     s_status.stage=err==ESP_OK?FRAME_SUCCEEDED:FRAME_FAILED;
@@ -121,7 +121,7 @@ esp_err_t frame_service_start(void)
     s_lock=xSemaphoreCreateMutex();s_jobs=xQueueCreate(1,sizeof(frame_job_t));
     if(!s_lock||!s_jobs)goto fail;
     /* Preview is optional; the BLE layer reports it as unavailable if absent. */
-    s_last_ai_frame=heap_caps_malloc(EPD_FB_SIZE,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    s_last_ai_frame=heap_caps_malloc(epaper_panel_get()->frame_size,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if(!s_last_ai_frame)ESP_LOGW(TAG,"AI preview buffer unavailable");
     s_status.configured=configured();
     if(xTaskCreate(worker,"frame_job",24576,NULL,5,NULL)!=pdPASS)goto fail;
@@ -136,7 +136,7 @@ esp_err_t frame_service_submit_ai_id(uint32_t job_id,const char *prompt)
 {
     if(!job_id||!prompt||!*prompt||strlen(prompt)>APP_AI_MAX_PROMPT)return ESP_ERR_INVALID_ARG;
     if(!s_lock)return ESP_ERR_INVALID_STATE;
-    frame_job_t job={.mode=APP_AI_FAST_REFRESH?EPD_MODE_FAST:EPD_MODE_FULL,.job_id=job_id};
+    frame_job_t job={.mode=(APP_AI_FAST_REFRESH&&epaper_mode_supported(epaper_panel_get(), EPD_MODE_FAST))?EPD_MODE_FAST:EPD_MODE_FULL,.job_id=job_id};
     memcpy(job.prompt,prompt,strlen(prompt));
     xSemaphoreTake(s_lock,portMAX_DELAY);
     if(s_status.busy||!s_status.configured){xSemaphoreGive(s_lock);return ESP_ERR_INVALID_STATE;}
@@ -174,12 +174,12 @@ static bool receiving(uint32_t id)
 {return s_status.busy&&s_status.source==FRAME_SOURCE_BLE&&s_status.stage==FRAME_RECEIVING&&s_status.job_id==id;}
 esp_err_t frame_service_commit(uint32_t id,const uint8_t *frame,size_t length,epd_mode_t mode)
 {
-    if(!frame||length!=EPD_FB_SIZE||(mode!=EPD_MODE_FULL&&mode!=EPD_MODE_FAST))return ESP_ERR_INVALID_ARG;
+    if(!frame||length!=epaper_panel_get()->frame_size||!epaper_mode_supported(epaper_panel_get(), mode))return ESP_ERR_INVALID_ARG;
     if(!s_lock)return ESP_ERR_INVALID_STATE;
     xSemaphoreTake(s_lock,portMAX_DELAY);
     if(!receiving(id)){xSemaphoreGive(s_lock);return ESP_ERR_INVALID_STATE;}
     frame_job_t job={.mode=mode,.job_id=id};
-    job.frame=heap_caps_malloc(EPD_FB_SIZE,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    job.frame=heap_caps_malloc(epaper_panel_get()->frame_size,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if(!job.frame){xSemaphoreGive(s_lock);return ESP_ERR_NO_MEM;}
     memcpy(job.frame,frame,length);s_status.stage=FRAME_QUEUED;
     if(xQueueSend(s_jobs,&job,0)!=pdTRUE){free(job.frame);s_status.stage=FRAME_RECEIVING;xSemaphoreGive(s_lock);return ESP_FAIL;}
@@ -214,7 +214,7 @@ esp_err_t frame_service_copy_last_ai_frame(uint32_t job_id,uint8_t *frame)
        (job_id&&job_id!=s_status.last_ai_job_id)) {
         xSemaphoreGive(s_lock);return ESP_ERR_INVALID_STATE;
     }
-    memcpy(frame,s_last_ai_frame,EPD_FB_SIZE);
+    memcpy(frame,s_last_ai_frame,epaper_panel_get()->frame_size);
     xSemaphoreGive(s_lock);return ESP_OK;
 }
 void frame_service_set_radio_guard(frame_radio_guard_t guard)

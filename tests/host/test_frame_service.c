@@ -11,7 +11,7 @@
 static unsigned calls, pauses, resumes;
 static int display_result, pause_result;
 static bool ai_success;
-static uint8_t shown[30000], queued[2048];
+static uint8_t shown[GDEH037E01_FRAME_SIZE], queued[2048];
 static size_t queue_size;
 static bool has_job;
 static jmp_buf worker_end;
@@ -52,12 +52,24 @@ esp_err_t image_rgb_to_frame(const uint8_t *r,size_t n,int w,int h,bool d,uint8_
     memset(f,0x1b,l);return ESP_OK;
 }
 esp_err_t epaper_display_show(const uint8_t *f,size_t n,epd_mode_t m)
-{(void)m;assert(n==30000);memcpy(shown,f,n);calls++;return display_result;}
+{
+    assert(n == epaper_panel_get()->frame_size);
+    assert(epaper_mode_supported(epaper_panel_get(), m));
+    memcpy(shown, f, n);
+    calls++;
+    return display_result;
+}
 static esp_err_t guard(bool quiet){if(quiet){pauses++;return pause_result;}resumes++;return ESP_OK;}
 
 static void run_queued(void){if(!setjmp(worker_end))worker_fn(NULL);}
 int main(void)
 {
+    if (getenv("EPAPER_HOST_SIX_COLOR")) {
+        assert(epaper_panel_save(EPAPER_GDEH037E01) == ESP_OK);
+        assert(epaper_panel_init() == ESP_OK);
+        assert(epaper_panel_get()->model == EPAPER_GDEH037E01);
+    }
+    const size_t frame_size = epaper_panel_get()->frame_size;
     assert(frame_service_start()==ESP_OK);
     frame_service_set_radio_guard(guard);
     frame_status_t status;
@@ -68,10 +80,10 @@ int main(void)
     assert(frame_service_reserve(8)==ESP_ERR_INVALID_STATE);
     assert(frame_service_submit_ai("hello")==ESP_ERR_INVALID_STATE);
     assert(frame_service_cancel(8,ESP_FAIL)==ESP_ERR_INVALID_STATE);
-    static uint8_t frame[30000];memset(frame,0x1b,sizeof(frame));
-    assert(frame_service_commit(8,frame,30000,EPD_MODE_FULL)==ESP_ERR_INVALID_STATE);
-    assert(frame_service_commit(7,frame,29999,EPD_MODE_FULL)==ESP_ERR_INVALID_ARG);
-    assert(frame_service_commit(7,frame,30000,EPD_MODE_FULL)==ESP_OK);
+    static uint8_t frame[GDEH037E01_FRAME_SIZE];memset(frame,0x1b,sizeof(frame));
+    assert(frame_service_commit(8,frame,frame_size,EPD_MODE_FULL)==ESP_ERR_INVALID_STATE);
+    assert(frame_service_commit(7,frame,frame_size - 1,EPD_MODE_FULL)==ESP_ERR_INVALID_ARG);
+    assert(frame_service_commit(7,frame,frame_size,EPD_MODE_FULL)==ESP_OK);
     frame[0]=0;
     assert(frame_service_cancel(7,ESP_FAIL)==ESP_ERR_INVALID_STATE);
     run_queued();
@@ -81,7 +93,7 @@ int main(void)
     assert(frame_service_reserve(9)==ESP_OK);
     assert(frame_service_cancel(9,ESP_ERR_TIMEOUT)==ESP_OK);
     assert(frame_service_reserve(10)==ESP_OK);
-    assert(frame_service_commit(10,frame,30000,EPD_MODE_FULL)==ESP_OK);
+    assert(frame_service_commit(10,frame,frame_size,EPD_MODE_FULL)==ESP_OK);
     pause_result=ESP_FAIL;run_queued();assert(calls==1);
     frame_service_status(&status);assert(status.stage==FRAME_FAILED&&!status.busy);
     pause_result=ESP_OK;
@@ -94,7 +106,7 @@ int main(void)
         run_queued();frame_service_status(&status);
         assert(!status.busy&&status.stage==FRAME_FAILED&&status.job_id==123);
         assert(status.failure_stage==FRAME_GENERATING);
-        static uint8_t preview[30000];
+        static uint8_t preview[GDEH037E01_FRAME_SIZE];
         assert(frame_service_copy_last_ai_frame(123,preview)==ESP_ERR_INVALID_STATE);
         assert(frame_service_submit_ai("hello")==ESP_OK);
         run_queued();frame_service_status(&status);
@@ -106,10 +118,10 @@ int main(void)
         assert(!status.busy&&status.stage==FRAME_SUCCEEDED);
         assert(status.last_ai_job_id==124&&status.has_ai_preview);
         assert(frame_service_copy_last_ai_frame(124,preview)==ESP_OK);
-        assert(preview[0]==0x1b);
+        assert(preview[0]==0x1b && preview[frame_size - 1]==0x1b);
         assert(frame_service_copy_last_ai_frame(0,preview)==ESP_OK);
         assert(frame_service_copy_last_ai_frame(125,preview)==ESP_ERR_INVALID_STATE);
         ai_success=false;
     }
-    puts("Shared AI/BLE frame ownership tests passed");
+    printf("Shared AI/BLE frame ownership tests passed for %s\n", epaper_panel_get()->name);
 }

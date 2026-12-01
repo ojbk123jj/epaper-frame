@@ -1,9 +1,10 @@
 #pragma once
 
 #include <stdint.h>
+#include "epaper_panel.h"
 
-#define EPD_WIDTH       400
-#define EPD_HEIGHT      300
+#define EPD_WIDTH       GDEM042F86_WIDTH
+#define EPD_HEIGHT      GDEM042F86_HEIGHT
 #define EPD_FB_STRIDE   (EPD_WIDTH / 4)              /* 100 字节/行 */
 #define EPD_FB_SIZE     (EPD_FB_STRIDE * EPD_HEIGHT) /* 30000 字节 */
 

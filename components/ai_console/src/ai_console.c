@@ -3,10 +3,46 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "ai_service.h"
 #include "app_config.h"
 #include "esp_console.h"
+
+static int command_panel(int argc, char **argv)
+{
+    const epaper_panel_t *active = epaper_panel_get();
+    epaper_model_t model;
+    if (argc == 1) {
+        printf("active=%s (%ux%u, %u colors)\n", active->name,
+               active->width, active->height, active->colors);
+        esp_err_t err = epaper_panel_saved(&model);
+        if (err != ESP_OK) {
+            printf("cannot read saved panel: %s\n", esp_err_to_name(err));
+            return 1;
+        }
+        if (model != active->model) {
+            printf("next boot=%s\n", model == EPAPER_GDEH037E01 ? "GDEH037E01" : "GDEM042F86");
+        }
+        return 0;
+    }
+    if (argc == 2 && !strcasecmp(argv[1], "gdem042f86")) {
+        model = EPAPER_GDEM042F86;
+    } else if (argc == 2 && !strcasecmp(argv[1], "gdeh037e01")) {
+        model = EPAPER_GDEH037E01;
+    } else {
+        puts("usage: panel [gdem042f86|gdeh037e01]");
+        return 1;
+    }
+    esp_err_t err = epaper_panel_save(model);
+    if (err != ESP_OK) {
+        printf("cannot save panel: %s\n", esp_err_to_name(err));
+        return 1;
+    }
+    printf("saved=%s; takes effect at the next boot\n",
+           model == EPAPER_GDEH037E01 ? "GDEH037E01" : "GDEM042F86");
+    return 0;
+}
 
 static int command_ai(int argc, char **argv)
 {
@@ -54,6 +90,13 @@ esp_err_t ai_console_start(void)
         .func = command_ai,
     };
     err = esp_console_cmd_register(&command);
+    if (err != ESP_OK) return err;
+    const esp_console_cmd_t panel_command = {
+        .command = "panel",
+        .help = "Show the active panel, or save gdem042f86 or gdeh037e01 for the next boot",
+        .func = command_panel,
+    };
+    err = esp_console_cmd_register(&panel_command);
     if (err != ESP_OK) return err;
     esp_console_register_help_command();
     return esp_console_start_repl(repl);

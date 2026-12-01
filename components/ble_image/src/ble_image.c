@@ -12,7 +12,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/event_groups.h"
-#include "nvs_flash.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
 #include "host/ble_hs.h"
@@ -119,17 +118,21 @@ static void status_locked(uint8_t p[20])
     p[1]=state;
     put16(p+2,(state==1||state==5)&&s_error?s_error:(state==5&&st.last_error!=ESP_OK?FRAME_STATE:FRAME_OK));
     put32(p+4,st.source==FRAME_SOURCE_BLE?st.job_id:0);
-    put32(p+8,s_rx.active?(uint32_t)s_rx.received:(state>=2&&state<=4?FRAME_BYTES:0));
-    put32(p+12,FRAME_BYTES);put32(p+16,st.displayed_count);
+    const size_t frame_size = epaper_panel_get()->frame_size;
+    put32(p+8,s_rx.active?(uint32_t)s_rx.received:(state>=2&&state<=4?frame_size:0));
+    put32(p+12,frame_size);put32(p+16,st.displayed_count);
 }
 static int access_gatt(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctxt,void *arg)
 {
+    const epaper_panel_t *panel = epaper_panel_get();
+    const size_t frame_size = panel->frame_size;
     (void)attr;int kind=(int)(intptr_t)arg,rc=0;uint8_t p[244];
     xSemaphoreTake(s_lock,portMAX_DELAY);
     if(ctxt->op==BLE_GATT_ACCESS_OP_READ_CHR&&kind==1) {
         frame_status_t st;frame_service_status(&st);
-        memset(p,0,16);p[0]=1;p[1]=4;put16(p+2,400);put16(p+4,300);put32(p+6,FRAME_BYTES);
-        put16(p+10,ble_image_write_limit(ble_att_mtu(conn)));p[12]=3;
+        memset(p,0,16);p[0]=1;p[1]=panel->colors;
+        put16(p+2,panel->width);put16(p+4,panel->height);put32(p+6,frame_size);
+        put16(p+10,ble_image_write_limit(ble_att_mtu(conn)));p[12]=panel->modes;
         p[13]=(uint8_t)(1|(st.configured?2:0)|4);
         put16(p+14,(uint16_t)APP_AI_MAX_PROMPT);
         rc=os_mbuf_append(ctxt->om,p,16)?BLE_ATT_ERR_INSUFFICIENT_RES:0;
@@ -142,13 +145,13 @@ static int access_gatt(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *
             rc=BLE_ATT_ERR_UNLIKELY;
         } else {
             size_t limit=ble_image_read_limit(ble_att_mtu(conn));
-            size_t remaining=FRAME_BYTES-s_preview_offset;
+            size_t remaining=frame_size-s_preview_offset;
             size_t n=remaining<limit?remaining:limit;
             put32(p,(uint32_t)s_preview_offset);
             if(n)memcpy(p+4,s_preview+s_preview_offset,n);
             rc=os_mbuf_append(ctxt->om,p,4+n)?BLE_ATT_ERR_INSUFFICIENT_RES:0;
             s_preview_offset+=n;
-            if(s_preview_offset>=FRAME_BYTES)s_preview_ready=false;
+            if(s_preview_offset>=frame_size)s_preview_ready=false;
         }
     } else if(ctxt->op==BLE_GATT_ACCESS_OP_WRITE_CHR&&(kind==2||kind==3)) {
         size_t len=OS_MBUF_PKTLEN(ctxt->om);
@@ -175,7 +178,7 @@ static int access_gatt(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *
             } else if(len==6&&p[0]==2) {
                 result=frame_rx_commit(&s_rx,p,len);
                 if(result==FRAME_OK) {
-                    esp_err_t err=frame_service_commit(s_rx.job_id,s_rx.buffer,FRAME_BYTES,
+                    esp_err_t err=frame_service_commit(s_rx.job_id,s_rx.buffer,frame_size,
                         s_rx.mode?EPD_MODE_FAST:EPD_MODE_FULL);
                     if(err!=ESP_OK){frame_service_cancel(s_rx.job_id,err);result=FRAME_STATE;}
                 }
@@ -322,15 +325,15 @@ esp_err_t ble_image_start(void)
 {
     if(s_lock)return ESP_ERR_INVALID_STATE;
     s_lock=xSemaphoreCreateMutex();s_events=xEventGroupCreate();
-    uint8_t *buffer=heap_caps_malloc(FRAME_BYTES,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
-    s_preview=heap_caps_malloc(FRAME_BYTES,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    const size_t frame_size = epaper_panel_get()->frame_size;
+    uint8_t *buffer=heap_caps_malloc(frame_size,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    s_preview=heap_caps_malloc(frame_size,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if(!s_lock||!s_events||!buffer||!s_preview){free(buffer);free(s_preview);s_preview=NULL;return ESP_ERR_NO_MEM;}
     s_preview_offset=0;s_preview_ready=false;
-    frame_rx_init(&s_rx,buffer,FRAME_BYTES);xEventGroupSetBits(s_events,DISCONNECTED);
-    esp_err_t err=nvs_flash_init();if(err!=ESP_OK)return err;
+    frame_rx_init(&s_rx,buffer,frame_size);xEventGroupSetBits(s_events,DISCONNECTED);
     int rc=start_stack();if(rc)return ESP_FAIL;
     const esp_timer_create_args_t timer={.callback=expire_receive,.name="frame_rx"};
-    err=esp_timer_create(&timer,&s_timer);if(err!=ESP_OK)return err;
+    esp_err_t err=esp_timer_create(&timer,&s_timer);if(err!=ESP_OK)return err;
     err=esp_timer_start_periodic(s_timer,1000000);if(err!=ESP_OK)return err;
     frame_service_set_radio_guard(radio_guard);
     ESP_LOGI(TAG,"BLE image receiver ready: EPaperFrame");return ESP_OK;

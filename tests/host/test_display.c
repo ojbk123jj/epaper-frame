@@ -70,6 +70,19 @@ esp_err_t epd_refresh(epd_handle_t h, epd_mode_t mode, uint32_t *elapsed_ms)
     return refresh_result;
 }
 
+int64_t esp_timer_get_time(void)
+{
+    return 0;
+}
+
+esp_err_t epd_gdeh037e01_show(const uint8_t *frame, size_t length)
+{
+    assert(s_lock->locked && frame == s_frame);
+    assert(length == GDEH037E01_FRAME_SIZE && frame[0] == 0x65);
+    ++refresh_calls;
+    return ESP_OK;
+}
+
 int main(void)
 {
     memset(input, 0x55, sizeof(input));
@@ -109,6 +122,18 @@ int main(void)
     assert(refresh_calls == 3 && !s_lock->locked);
 
     vSemaphoreDelete(s_lock);
+    s_lock = NULL;
+
+    assert(epaper_panel_save(EPAPER_GDEH037E01) == ESP_OK);
+    assert(epaper_panel_get()->model == EPAPER_GDEM042F86);
+    assert(epaper_panel_init() == ESP_OK);
+    assert(epaper_display_init() == ESP_OK && new_calls == 2);
+    static uint8_t portrait[GDEH037E01_FRAME_SIZE] = {0x65};
+    assert(epaper_display_show(portrait, sizeof(portrait), EPD_MODE_FAST) == ESP_ERR_INVALID_ARG);
+    assert(epaper_display_show(portrait, sizeof(portrait), EPD_MODE_FULL) == ESP_OK);
+    assert(refresh_calls == 4);
+    vSemaphoreDelete(s_lock);
+    free(s_frame);
     puts("Display service tests passed");
     return 0;
 }

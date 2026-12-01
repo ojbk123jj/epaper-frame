@@ -3,7 +3,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define FRAME_BYTES 30000U
 #define FRAME_PROMPT_MAX 1024U
 #define FRAME_RX_TIMEOUT_MS 30000U
 typedef enum {

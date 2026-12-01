@@ -1,5 +1,8 @@
 build/
 build-ble/
+build-gdeh037e01/
+sdkconfig.gdeh037e01
+sdkconfig.gdeh037e01.old
 sdkconfig.ble
 sdkconfig.ble.old
 sdkconfig

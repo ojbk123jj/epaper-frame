@@ -4,4 +4,4 @@ if(NOT EXISTS "${LOCAL_CONFIG_DIR}/local_config.h")
                    "${LOCAL_CONFIG_DIR}/local_config.h" COPYONLY)
 endif()
 
-idf_component_register(INCLUDE_DIRS "include" "${LOCAL_CONFIG_DIR}")
+idf_component_register(INCLUDE_DIRS "include" "${LOCAL_CONFIG_DIR}" REQUIRES epaper_panel)
