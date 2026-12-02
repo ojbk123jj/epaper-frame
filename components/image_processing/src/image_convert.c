@@ -2,7 +2,7 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include "epaper_panel.h"
+#include "epd_panel.h"
 
 static const struct {
     int rgb[3];
@@ -15,7 +15,7 @@ static const struct {
 esp_err_t image_rgb_to_frame(const uint8_t *rgb, size_t length, int width, int height,
                              bool dither, uint8_t *frame, size_t frame_length)
 {
-    const epaper_panel_t *panel = epaper_panel_get();
+    const epd_panel_t *panel = epd_panel_get();
     const int out_width = panel->width, out_height = panel->height;
     if (!rgb || !frame || width <= 0 || height <= 0 || frame_length != panel->frame_size ||
         (size_t)width > SIZE_MAX / (size_t)height / 3 ||

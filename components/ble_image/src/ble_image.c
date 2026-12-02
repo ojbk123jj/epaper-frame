@@ -118,13 +118,13 @@ static void status_locked(uint8_t p[20])
     p[1]=state;
     put16(p+2,(state==1||state==5)&&s_error?s_error:(state==5&&st.last_error!=ESP_OK?FRAME_STATE:FRAME_OK));
     put32(p+4,st.source==FRAME_SOURCE_BLE?st.job_id:0);
-    const size_t frame_size = epaper_panel_get()->frame_size;
+    const size_t frame_size = epd_panel_get()->frame_size;
     put32(p+8,s_rx.active?(uint32_t)s_rx.received:(state>=2&&state<=4?frame_size:0));
     put32(p+12,frame_size);put32(p+16,st.displayed_count);
 }
 static int access_gatt(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctxt,void *arg)
 {
-    const epaper_panel_t *panel = epaper_panel_get();
+    const epd_panel_t *panel = epd_panel_get();
     const size_t frame_size = panel->frame_size;
     (void)attr;int kind=(int)(intptr_t)arg,rc=0;uint8_t p[244];
     xSemaphoreTake(s_lock,portMAX_DELAY);
@@ -325,7 +325,7 @@ esp_err_t ble_image_start(void)
 {
     if(s_lock)return ESP_ERR_INVALID_STATE;
     s_lock=xSemaphoreCreateMutex();s_events=xEventGroupCreate();
-    const size_t frame_size = epaper_panel_get()->frame_size;
+    const size_t frame_size = epd_panel_get()->frame_size;
     uint8_t *buffer=heap_caps_malloc(frame_size,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     s_preview=heap_caps_malloc(frame_size,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if(!s_lock||!s_events||!buffer||!s_preview){free(buffer);free(s_preview);s_preview=NULL;return ESP_ERR_NO_MEM;}

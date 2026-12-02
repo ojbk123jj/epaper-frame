@@ -7,6 +7,14 @@
 
 #include "epd_panel.h"
 
+/* 2bit 颜色编码，与 SSD2683 的 4 色数据一致 */
+typedef enum {
+    EPD_COLOR_BLACK  = 0x0,
+    EPD_COLOR_WHITE  = 0x1,
+    EPD_COLOR_YELLOW = 0x2,
+    EPD_COLOR_RED    = 0x3,
+} epd_color_t;
+
 /* 本板固定恢复间隔；由驱动补足两次操作之间尚未经过的时间。 */
 #define EPD_RECOVERY_INTERVAL_MS 8000U
 
@@ -31,9 +39,6 @@ esp_err_t epd_new(const epd_config_t *cfg, epd_handle_t *out);
 esp_err_t epd_del(epd_handle_t h);
 
 uint8_t *epd_fb(epd_handle_t h);
-
-void epd_fb_fill(epd_handle_t h, epd_color_t c);
-void epd_fb_set_px(epd_handle_t h, int x, int y, epd_color_t c);
 
 /* 一次完整事务：复位 -> 初始化 -> 写帧 -> 刷新 -> 关电/休眠 -> 保持复位。
  * 下一次事务满足最小恢复间隔，并保持 RST 低电平至少 1000ms，再释放并初始化。 */

@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 INC_COMP=components/epd_gdem042f86/include
-INC_DISPLAY=components/epaper_display/include
+INC_DISPLAY=components/epd_display/include
 INC_IMAGE=components/image_processing/include
 INC_MODELSCOPE=components/modelscope_client/include
 INC_MODELSCOPE_PRIVATE=components/modelscope_client/private_include
@@ -13,9 +13,9 @@ run() {
     local name="$1"; shift
     echo "== $name"
     gcc -std=c11 -Wall -Wextra -Werror -O1 \
-        -I "$INC_COMP" -I components/epaper_panel/include -I tests/host/panel_stubs \
+        -I "$INC_COMP" -I components/epd_panel/include -I tests/host/panel_stubs \
         -I components/epd_gdeh037e01/include \
-        components/epaper_panel/src/epaper_panel.c tests/host/panel_stubs/nvs.c \
+        components/epd_panel/src/epd_panel.c tests/host/panel_stubs/nvs.c \
         "$@" -I tests/host/epd_stubs -o "/tmp/$name" && "/tmp/$name"
 }
 

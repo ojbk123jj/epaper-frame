@@ -7,7 +7,7 @@
 #include "image_decode.h"
 #include "epd_fb_pack.h"
 
-static uint8_t frame[EPD_FB_SIZE];
+static uint8_t frame[GDEM042F86_FRAME_SIZE];
 
 static uint8_t *read_fixture(const char *name, size_t *length)
 {
@@ -79,7 +79,7 @@ static void test_convert(void)
     const uint8_t gray[] = {128,128,128};
     assert(image_rgb_to_frame(gray, 3, 1, 1, true, frame, sizeof(frame)) == ESP_OK);
     int black = 0, white = 0;
-    for (int y = 0; y < EPD_HEIGHT; ++y) for (int x = 0; x < EPD_WIDTH; ++x) {
+    for (int y = 0; y < GDEM042F86_HEIGHT; ++y) for (int x = 0; x < GDEM042F86_WIDTH; ++x) {
         epd_color_t c = epd_pack_get(frame, x, y);
         assert(c == EPD_COLOR_BLACK || c == EPD_COLOR_WHITE);
         black += c == EPD_COLOR_BLACK; white += c == EPD_COLOR_WHITE;
@@ -94,8 +94,8 @@ static void test_convert(void)
 
 static void test_six_color_conversion(void)
 {
-    assert(epaper_panel_save(EPAPER_GDEH037E01) == ESP_OK);
-    assert(epaper_panel_init() == ESP_OK);
+    assert(epd_panel_save(EPD_MODEL_GDEH037E01) == ESP_OK);
+    assert(epd_panel_init() == ESP_OK);
     static uint8_t portrait[GDEH037E01_FRAME_SIZE];
     const uint8_t blue[] = {0, 0, 255}, green[] = {0, 255, 0};
     assert(image_rgb_to_frame(blue, sizeof(blue), 1, 1, true, portrait, sizeof(portrait)) == ESP_OK);

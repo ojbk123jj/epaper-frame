@@ -1,8 +1,5 @@
 build/
 build-ble/
-build-gdeh037e01/
-sdkconfig.gdeh037e01
-sdkconfig.gdeh037e01.old
 sdkconfig.ble
 sdkconfig.ble.old
 sdkconfig
@@ -11,3 +8,5 @@ managed_components/
 .vscode/
 *.log
 config/local_config.h
+reference/**/OBJ/
+reference/**/build/

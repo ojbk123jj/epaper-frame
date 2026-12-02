@@ -86,7 +86,7 @@ int spi_device_polling_transmit(spi_device_handle_t h, spi_transaction_t *tx)
     if (current_cmd == 0x10) frame_bytes = 0;
     if (current_cmd == 0x12) {
         assert(powered);
-        assert(frame_bytes == EPD_FB_SIZE);
+        assert(frame_bytes == GDEM042F86_FRAME_SIZE);
     }
     if (current_cmd == 0x04) {
         powered = true;

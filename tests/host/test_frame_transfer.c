@@ -2,13 +2,13 @@
 #include <stdio.h>
 #include <string.h>
 #include "frame_transfer.h"
-#include "epaper_panel.h"
+#include "epd_panel.h"
 
 static void put32(uint8_t *p, uint32_t v) { for (int i=0;i<4;i++) p[i]=(uint8_t)(v>>(8*i)); }
 int main(void)
 {
     static uint8_t buffer[GDEH037E01_FRAME_SIZE], input[GDEH037E01_FRAME_SIZE];
-    const size_t frame_size = epaper_panel_get()->frame_size;
+    const size_t frame_size = epd_panel_get()->frame_size;
     memset(input, 0x1b, frame_size);
     assert(frame_crc32((const uint8_t *)"123456789", 9) == 0xcbf43926U);
     frame_rx_t rx;
@@ -86,8 +86,8 @@ int main(void)
     assert(rx.active);
     frame_rx_abort(&rx);
     assert(rx.kind==FRAME_KIND_NONE && rx.expected==0);
-    assert(epaper_panel_save(EPAPER_GDEH037E01) == ESP_OK);
-    assert(epaper_panel_init() == ESP_OK);
+    assert(epd_panel_save(EPD_MODEL_GDEH037E01) == ESP_OK);
+    assert(epd_panel_init() == ESP_OK);
     memset(input, 0x56, sizeof(input));
     put32(begin+2, 42); put32(begin+6, sizeof(input));
     put32(begin+10, frame_crc32(input, sizeof(input)));
