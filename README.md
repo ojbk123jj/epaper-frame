@@ -60,6 +60,7 @@ P2 的 J1.8（BS0）接地，选择四线 SPI。驱动沿用主控 GPIO 和默�
 BLE 固件采用独立构建配置，避免沿用未启用蓝牙的旧 `sdkconfig`：
 
 ```bash
+. /home/miaojianyu/esp/ESP_IDF/esp_idf_5.5/esp-idf/export.sh
 idf.py -B build-ble -D SDKCONFIG=sdkconfig.ble build
 idf.py -B build-ble -D SDKCONFIG=sdkconfig.ble -p /dev/ttyUSB0 flash monitor
 ```
@@ -89,14 +90,9 @@ AI 生图与 BLE 收图共享一个任务槽。刷屏时暂时断开 BLE，完�
 Token 直接填原值，不加 `Bearer ` 前缀。该文件已加入 Git 忽略；凭据会编入本地固件，
 请勿公开配置文件和含凭据的固件。无需把 Token 发到聊天里。
 
-```bash
-. /home/miaojianyu/esp/ESP_IDF/esp_idf_5.5/esp-idf/export.sh
-idf.py -B build-ble -D SDKCONFIG=sdkconfig.ble build
-idf.py -B build-ble -D SDKCONFIG=sdkconfig.ble -p /dev/ttyUSB0 flash monitor
-```
-
-将串口路径改为实际设备。ESP-IDF v5.5.5，16MB Flash，8MB Octal PSRAM，
-CH340K / UART0 / 115200。没有有效配置时仍可使用 BLE 换图，串口控制台保留。
+配置完成后，按上方 BLE 固件的构建与烧录命令重新编译并下载即可。将串口路径改为实际设备。
+ESP-IDF v5.5.5，16MB Flash，8MB Octal PSRAM，CH340K / UART0 / 115200。
+没有有效配置时仍可使用 BLE 换图，串口控制台保留。
 
 使用 `partitions.csv` 自定义分区表，应用分区为 3MiB，NVS 和 PHY 分区位置保持原值。
 更新分区表后请使用上面的完整 `idf.py flash` 命令，同时烧录分区表和应用。
@@ -122,10 +118,10 @@ ai
 
 ## 显示接口
 
-启动时调用 `epaper_display_init()`。业务任务将已转换的图像交给
-`epaper_display_show(frame, length, mode)`，函数返回本次显示的真实结果。
+启动时调用 `epd_display_init()`。业务任务将已转换的图像交给
+`epd_display_show(frame, length, mode)`，函数返回本次显示的真实结果。
 
-- 输入按 `epaper_panel_get()` 返回的规格逐行排列，每字节高位像素在前。
+- 输入按 `epd_panel_get()` 返回的规格逐行排列，每字节高位像素在前。
 - 两款屏均用色号 `0` 黑、`1` 白、`2` 黄、`3` 红。六色屏另用 `5` 蓝、`6` 绿。
 - 两款屏均支持 `EPD_MODE_FULL`，GDEM042F86 另支持 `EPD_MODE_FAST`。
 - 图像先复制到显示层内部缓冲区；刷新期间并发提交返回 `ESP_ERR_INVALID_STATE`。
@@ -187,9 +183,9 @@ GDEH037E01 的模拟测试检查竖屏帧的扫描顺序、JD7601 命令顺序�
 | `ble_image` | NimBLE GATT、图片与提示词接收、AI 状态上报、屏幕帧回读、断连清理与刷屏前后无线管理 | `frame_service`、`frame_transfer` |
 | `modelscope_client` | HTTPS 鉴权、请求构造、提交、轮询和图片下载 | `app_config` |
 | `network_service` | Wi-Fi 连接、SNTP 校时、停止 Wi-Fi | `app_config` |
-| `image_processing` | PNG/JPEG 解码、裁剪缩放、颜色抖动及面板格式打包 | `epaper_panel` |
-| `epaper_panel` | 面板规格和 NVS 屏型设置 | 无 |
-| `epaper_display` | 业务帧校验、互斥、缓冲区复制和驱动分发 | `epaper_panel`、两个面板驱动 |
+| `image_processing` | PNG/JPEG 解码、裁剪缩放、颜色抖动及面板格式打包 | `epd_panel` |
+| `epd_panel` | 面板规格和 NVS 屏型设置 | 无 |
+| `epd_display` | 业务帧校验、互斥、缓冲区复制和驱动分发 | `epd_panel`、两个面板驱动 |
 | `epd_gdem042f86` | SPI/GPIO、面板时序、BUSY 检查和固定 8 秒恢复保护 | 无 |
 | `epd_gdeh037e01` | JD7601 六色刷新、竖屏帧转换至原生扫描顺序、帧传输、BUSY 检查和面板休眠 | 无 |
 
@@ -199,6 +195,6 @@ GDEH037E01 的模拟测试检查竖屏帧的扫描顺序、JD7601 命令顺序�
 每个组件在自身 `CMakeLists.txt` 声明依赖，内部依赖使用 `PRIV_REQUIRES`。
 
 Wi-Fi 和 Token 继续在 `config/local_config.h` 配置；移动组件不会覆盖已有配置。
-`tests/host/` 存放离线回归，`Docs/` 存放面板和 IC 规格书，`reference/panel_demos/` 存放厂家例程和原始压缩包。
+`tests/host/` 存放离线回归，`docs/datasheets/` 存放面板和 IC 规格书，`reference/panel_demos/` 存放厂家例程。
 
 图像解码器使用 vendored stb_image，仅启用 PNG/JPEG；版本和许可见 `third_party/stb/README.md`。

@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "epd_gdeh037e01.h"
-#include "epaper_panel.h"
+#include "epd_panel.h"
 #include "mock.h"
 
 #ifdef CONFIG_EPD_GDEH037E01_BUSY_ACTIVE_HIGH

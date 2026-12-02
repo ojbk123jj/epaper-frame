@@ -7,7 +7,7 @@
 实现按 ESP-IDF 组件划分：`ble_image` 接收提示词并上报 AI 状态/回读屏幕帧，
 `frame_service` 协调 AI/BLE 共享任务流程，`ai_service` 保留串口入口，
 `modelscope_client` 封装云端请求与轮询，`network_service` 管理联网和校时，
-`image_processing` 处理图像，`epaper_display` 提交显示，`epd_gdem042f86` 驱动面板。
+`image_processing` 处理图像，`epd_display` 提交显示，`epd_gdem042f86` 驱动面板。
 `main` 只负责初始化和启动任务，组件接口与依赖见 [代码结构](../README.md#代码结构)。
 
 ## 本地配置
@@ -59,7 +59,7 @@ Token 不加 `Bearer ` 前缀，不在串口打印。Wi-Fi 使用 2.4GHz，密�
    下载请求不携带 ModelScope Token；响应累计最多 2MiB。
 6. 下载后停止 Wi-Fi，刷屏前停止并反初始化 BLE 控制器，完成后重建服务并恢复广播。`converting`：PNG/JPEG 解码到 PSRAM，透明背景合成白色，
    按当前面板尺寸居中裁剪和最近邻缩放，再通过 Floyd–Steinberg 抖动进行颜色量化。
-7. `displaying`：提交当前面板格式的数据给 `epaper_display_show()`。
+7. `displaying`：提交当前面板格式的数据给 `epd_display_show()`。
    保留固定 8 秒恢复保护及完整 BUSY 周期检查，默认全刷。
 8. 驱动返回成功才进入 `succeeded` 并增加 `displayed`，同时保留本次屏幕帧供网页回读；
    任一步出错进入 `failed`，记录 `last_result`，释放图片缓冲区并停止 Wi-Fi，等待下一次网页或串口请求。

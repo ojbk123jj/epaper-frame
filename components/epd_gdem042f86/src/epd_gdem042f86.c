@@ -204,7 +204,7 @@ static void epd_abort(epd_handle_t h)
     ESP_LOGE(TAG, "panel held in reset after failure; disconnect power if rails persist");
 }
 
-static esp_err_t epd_panel_init(epd_handle_t h, epd_mode_t mode)
+static esp_err_t epd_init_panel(epd_handle_t h, epd_mode_t mode)
 {
     static const uint8_t btst[4] = {0x0F, 0x8B, 0x9C, 0x96};
     static const uint8_t psr[2] = {0x2F, 0x69};
@@ -215,8 +215,8 @@ static esp_err_t epd_panel_init(epd_handle_t h, epd_mode_t mode)
     static const uint8_t pll[1] = {0x08};
     static const uint8_t e9[1] = {0x01};
     const uint8_t tres[4] = {
-        (uint8_t)(EPD_WIDTH / 256), (uint8_t)(EPD_WIDTH % 256),
-        (uint8_t)(EPD_HEIGHT / 256), (uint8_t)(EPD_HEIGHT % 256),
+        (uint8_t)(GDEM042F86_WIDTH / 256), (uint8_t)(GDEM042F86_WIDTH % 256),
+        (uint8_t)(GDEM042F86_HEIGHT / 256), (uint8_t)(GDEM042F86_HEIGHT % 256),
     };
 
     ESP_RETURN_ON_ERROR(epd_hw_reset(h), TAG, "reset failed");
@@ -274,10 +274,10 @@ esp_err_t epd_new(const epd_config_t *cfg, epd_handle_t *out)
     h->cfg = *cfg;
 
     uint32_t caps = MALLOC_CAP_8BIT | (cfg->fb_in_psram ? MALLOC_CAP_SPIRAM : MALLOC_CAP_DMA);
-    h->fb = heap_caps_malloc(EPD_FB_SIZE, caps);
+    h->fb = heap_caps_malloc(GDEM042F86_FRAME_SIZE, caps);
     if (h->fb == NULL) {
         ESP_LOGE(TAG, "framebuffer alloc failed (%d bytes, %s)",
-                 EPD_FB_SIZE, cfg->fb_in_psram ? "PSRAM" : "internal");
+                 GDEM042F86_FRAME_SIZE, cfg->fb_in_psram ? "PSRAM" : "internal");
         free(h);
         return ESP_ERR_NO_MEM;
     }
@@ -369,20 +369,6 @@ uint8_t *epd_fb(epd_handle_t h)
     return h != NULL ? h->fb : NULL;
 }
 
-void epd_fb_fill(epd_handle_t h, epd_color_t c)
-{
-    if (h != NULL) {
-        epd_pack_fill(h->fb, c);
-    }
-}
-
-void epd_fb_set_px(epd_handle_t h, int x, int y, epd_color_t c)
-{
-    if (h != NULL) {
-        epd_pack_set(h->fb, x, y, c);
-    }
-}
-
 esp_err_t epd_sleep(epd_handle_t h)
 {
     ESP_RETURN_ON_FALSE(h != NULL, ESP_ERR_INVALID_ARG, TAG, "null handle");
@@ -417,9 +403,9 @@ esp_err_t epd_refresh(epd_handle_t h, epd_mode_t mode, uint32_t *elapsed_ms)
                         ESP_ERR_INVALID_ARG, TAG, "invalid refresh arguments");
     if (elapsed_ms != NULL) *elapsed_ms = 0;
     int64_t t0 = esp_timer_get_time();
-    esp_err_t err = epd_panel_init(h, mode);
+    esp_err_t err = epd_init_panel(h, mode);
     if (err == ESP_OK) err = epd_write_cmd(h, 0x10, NULL, 0);
-    if (err == ESP_OK) err = epd_write_bytes(h, h->fb, EPD_FB_SIZE);
+    if (err == ESP_OK) err = epd_write_bytes(h, h->fb, GDEM042F86_FRAME_SIZE);
     const uint8_t data = 0x00;
     uint32_t timeout = mode == EPD_MODE_FAST ? EPD_BUSY_TIMEOUT_FAST_MS : EPD_BUSY_TIMEOUT_FULL_MS;
     if (err == ESP_OK) err = epd_run_busy_cmd(h, 0x12, &data, 1, timeout);

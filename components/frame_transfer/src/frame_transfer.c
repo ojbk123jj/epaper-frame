@@ -1,5 +1,5 @@
 #include "frame_transfer.h"
-#include "epaper_panel.h"
+#include "epd_panel.h"
 #include <string.h>
 
 static uint32_t u32(const uint8_t *p)
@@ -21,8 +21,8 @@ frame_result_t frame_rx_begin(frame_rx_t *rx, const uint8_t *p, size_t length, u
     frame_kind_t kind;
     size_t expected=u32(p+6);
     if (p[0]==1) {
-        const epaper_panel_t *panel = epaper_panel_get();
-        if (!epaper_mode_supported(panel, p[14])) return FRAME_PACKET;
+        const epd_panel_t *panel = epd_panel_get();
+        if (!epd_mode_supported(panel, p[14])) return FRAME_PACKET;
         if (expected != panel->frame_size || !rx->buffer || rx->capacity < expected) return FRAME_SIZE;
         kind=FRAME_KIND_IMAGE;
     } else if (p[0]==4) {

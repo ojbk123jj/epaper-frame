@@ -3,5 +3,5 @@ idf_component_register(
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "../../third_party/stb"
     REQUIRES esp_common
-    PRIV_REQUIRES epaper_panel heap
+    PRIV_REQUIRES epd_panel heap
 )

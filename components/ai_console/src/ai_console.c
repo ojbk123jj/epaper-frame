@@ -11,36 +11,36 @@
 
 static int command_panel(int argc, char **argv)
 {
-    const epaper_panel_t *active = epaper_panel_get();
-    epaper_model_t model;
+    const epd_panel_t *active = epd_panel_get();
+    epd_model_t model;
     if (argc == 1) {
         printf("active=%s (%ux%u, %u colors)\n", active->name,
                active->width, active->height, active->colors);
-        esp_err_t err = epaper_panel_saved(&model);
+        esp_err_t err = epd_panel_saved(&model);
         if (err != ESP_OK) {
             printf("cannot read saved panel: %s\n", esp_err_to_name(err));
             return 1;
         }
         if (model != active->model) {
-            printf("next boot=%s\n", model == EPAPER_GDEH037E01 ? "GDEH037E01" : "GDEM042F86");
+            printf("next boot=%s\n", model == EPD_MODEL_GDEH037E01 ? "GDEH037E01" : "GDEM042F86");
         }
         return 0;
     }
     if (argc == 2 && !strcasecmp(argv[1], "gdem042f86")) {
-        model = EPAPER_GDEM042F86;
+        model = EPD_MODEL_GDEM042F86;
     } else if (argc == 2 && !strcasecmp(argv[1], "gdeh037e01")) {
-        model = EPAPER_GDEH037E01;
+        model = EPD_MODEL_GDEH037E01;
     } else {
         puts("usage: panel [gdem042f86|gdeh037e01]");
         return 1;
     }
-    esp_err_t err = epaper_panel_save(model);
+    esp_err_t err = epd_panel_save(model);
     if (err != ESP_OK) {
         printf("cannot save panel: %s\n", esp_err_to_name(err));
         return 1;
     }
     printf("saved=%s; takes effect at the next boot\n",
-           model == EPAPER_GDEH037E01 ? "GDEH037E01" : "GDEM042F86");
+           model == EPD_MODEL_GDEH037E01 ? "GDEH037E01" : "GDEM042F86");
     return 0;
 }
 

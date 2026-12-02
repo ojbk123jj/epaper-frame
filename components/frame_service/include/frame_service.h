@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "esp_err.h"
-#include "epaper_display.h"
+#include "epd_panel.h"
 
 typedef enum {
     FRAME_IDLE, FRAME_QUEUED, FRAME_CONNECTING, FRAME_GENERATING, FRAME_DOWNLOADING,

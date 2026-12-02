@@ -5,7 +5,7 @@
 #include <setjmp.h>
 #include "frame_service.h"
 #include "mock.h"
-#include "epaper_display.h"
+#include "epd_display.h"
 #include "image_convert.h"
 
 static unsigned calls, pauses, resumes;
@@ -51,10 +51,10 @@ esp_err_t image_rgb_to_frame(const uint8_t *r,size_t n,int w,int h,bool d,uint8_
     (void)r;(void)n;(void)w;(void)h;(void)d;if(!ai_success)return ESP_FAIL;
     memset(f,0x1b,l);return ESP_OK;
 }
-esp_err_t epaper_display_show(const uint8_t *f,size_t n,epd_mode_t m)
+esp_err_t epd_display_show(const uint8_t *f,size_t n,epd_mode_t m)
 {
-    assert(n == epaper_panel_get()->frame_size);
-    assert(epaper_mode_supported(epaper_panel_get(), m));
+    assert(n == epd_panel_get()->frame_size);
+    assert(epd_mode_supported(epd_panel_get(), m));
     memcpy(shown, f, n);
     calls++;
     return display_result;
@@ -65,11 +65,11 @@ static void run_queued(void){if(!setjmp(worker_end))worker_fn(NULL);}
 int main(void)
 {
     if (getenv("EPAPER_HOST_SIX_COLOR")) {
-        assert(epaper_panel_save(EPAPER_GDEH037E01) == ESP_OK);
-        assert(epaper_panel_init() == ESP_OK);
-        assert(epaper_panel_get()->model == EPAPER_GDEH037E01);
+        assert(epd_panel_save(EPD_MODEL_GDEH037E01) == ESP_OK);
+        assert(epd_panel_init() == ESP_OK);
+        assert(epd_panel_get()->model == EPD_MODEL_GDEH037E01);
     }
-    const size_t frame_size = epaper_panel_get()->frame_size;
+    const size_t frame_size = epd_panel_get()->frame_size;
     assert(frame_service_start()==ESP_OK);
     frame_service_set_radio_guard(guard);
     frame_status_t status;
@@ -123,5 +123,5 @@ int main(void)
         assert(frame_service_copy_last_ai_frame(125,preview)==ESP_ERR_INVALID_STATE);
         ai_success=false;
     }
-    printf("Shared AI/BLE frame ownership tests passed for %s\n", epaper_panel_get()->name);
+    printf("Shared AI/BLE frame ownership tests passed for %s\n", epd_panel_get()->name);
 }

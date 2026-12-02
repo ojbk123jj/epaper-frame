@@ -10,7 +10,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "epaper_panel.h"
+#include "epd_panel.h"
 #include "sdkconfig.h"
 
 #define EPD_SPI_CHUNK_BYTES 240
